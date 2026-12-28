@@ -46,6 +46,38 @@ h1 { font-size: 18px; }
 #account { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 #me { font-weight: 600; }
 
+#projectButton { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#projectButton::after { content: " ▾"; }
+#projectMenu {
+  position-area: bottom span-right;
+  inset: auto;
+  margin: 4px 0;
+  width: 280px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: inherit;
+  box-shadow: 0 10px 30px rgb(0 0 0 / .2);
+}
+fieldset { margin: 0 0 12px; padding: 0; border: 0; }
+legend { padding: 0; font-weight: 600; }
+#projectList { max-height: 50vh; overflow-y: auto; }
+#projectList label { display: flex; align-items: center; gap: 8px; padding: 6px 4px; font-weight: 400; cursor: pointer; }
+#projectList input { width: 16px; height: 16px; flex: none; }
+#projectForm { gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+.project {
+  flex: none;
+  max-width: 130px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  color: #fff;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 #board {
   flex: 1;
   min-height: 0;
@@ -96,7 +128,8 @@ h1 { font-size: 18px; }
 .card.mine { border-color: var(--mine); box-shadow: 0 0 0 3px rgb(217 72 15 / .2); }
 .card.dragging { opacity: .4; }
 .card.drop-before { box-shadow: 0 -5px 0 -1px var(--ink); }
-.card .title { font-weight: 600; }
+.card .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.card .title { min-width: 0; font-weight: 600; }
 .card .description {
   display: -webkit-box;
   -webkit-line-clamp: 2;

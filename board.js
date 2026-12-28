@@ -33,12 +33,28 @@ export const deleteColumn = id => board => {
   if (canDeleteColumn(board, id)) board.columns = board.columns.filter(c => c.id !== id);
 };
 
+// Dark enough for white text, and none close to the orange of "my tasks".
+const COLORS = ['#1d5fa8', '#237a36', '#7a32b8', '#b82672', '#0b7285', '#66700f', '#7a4a21', '#3f3fa8', '#4a5a68', '#8a1c3b'];
+
+// shortcut: past 10 projects colors repeat, extend COLORS if that gets confusing.
+export function randomColor(projects) {
+  const unused = COLORS.filter(color => !projects.some(p => p.color === color));
+  const choices = unused.length ? unused : COLORS;
+  return choices[Math.floor(Math.random() * choices.length)];
+}
+
+export const addProject = project => board => {
+  if (!board.projects.some(p => p.id === project.id)) board.projects.push(project);
+};
+
 export function replay(board, changes) {
   const next = structuredClone(board);
   for (const change of changes) change(next);
   // A task whose column was deleted by someone else must stay visible.
   for (const task of next.tasks) {
     if (!next.columns.some(c => c.id === task.columnId)) task.columnId = next.columns[0].id;
+    // Tasks created before projects existed have none.
+    if (!next.projects.some(p => p.id === task.projectId)) task.projectId = next.projects[0].id;
   }
   return next;
 }

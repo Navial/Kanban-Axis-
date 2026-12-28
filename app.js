@@ -1,10 +1,11 @@
-import { canDeleteColumn, createStore, deleteColumn, deleteTask, moveTask, putColumn, putTask } from './board.js';
+import { addProject, canDeleteColumn, createStore, deleteColumn, deleteTask, moveTask, putColumn, putTask, randomColor } from './board.js';
 
 const OWNER = 'Navial';
 const DATA_REPO = 'Kanban-Axis-DB';
 const REPO_PATH = `/repos/${OWNER}/${DATA_REPO}`;
 const FILE_PATH = `${REPO_PATH}/contents/board.json`;
 const TOKEN_KEY = 'kanban-axis-token';
+const HIDDEN_KEY = 'kanban-axis-hidden-projects';
 const REFRESH_MS = 30_000;
 
 const $ = selector => document.querySelector(selector);
@@ -12,6 +13,8 @@ const $ = selector => document.querySelector(selector);
 let token = localStorage.getItem(TOKEN_KEY);
 let me = null;
 let people = [];
+// Hidden rather than shown, so a project added by a colleague appears by itself.
+let hidden = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]');
 let board = null;
 let unsaved = false;
 let dragId = null;
@@ -76,20 +79,44 @@ function el(tag, props = {}, ...children) {
 function render() {
   // Rebuilding the cards would cancel a drag in progress; dragend renders again.
   if (!board || dragId) return;
-  const snapshot = JSON.stringify(board);
+  const snapshot = JSON.stringify([board, hidden]);
   if (snapshot === rendered) return;
   rendered = snapshot;
 
   const focusedId = document.activeElement?.dataset.id;
   const scroll = Object.fromEntries([...document.querySelectorAll('.lane')].map(l => [l.dataset.column, l.querySelector('.cards').scrollTop]));
+  renderProjects();
   const addColumn = el('button', { id: 'addColumn', textContent: '+ Ajouter une catégorie', onclick: () => openColumn() });
   $('#board').replaceChildren(...board.columns.map(renderColumn), addColumn);
   for (const lane of document.querySelectorAll('.lane')) lane.querySelector('.cards').scrollTop = scroll[lane.dataset.column] ?? 0;
   if (focusedId) document.querySelector(`[data-id="${CSS.escape(focusedId)}"]`)?.focus();
 }
 
+function projectPill(project) {
+  const pill = el('span', { className: 'project', textContent: project.name, title: project.name });
+  pill.style.backgroundColor = project.color;
+  return pill;
+}
+
+function renderProjects() {
+  const shown = board.projects.filter(p => !hidden.includes(p.id));
+  $('#projectButton').textContent = `Projets : ${shown.length === board.projects.length ? 'tous' : shown.map(p => p.name).join(', ') || 'aucun'}`;
+  $('#projectList').replaceChildren(...board.projects.map(project => {
+    const box = el('input', { type: 'checkbox', checked: shown.includes(project), onchange: () => showProject(project.id, box.checked) });
+    box.dataset.id = project.id;
+    return el('label', {}, box, projectPill(project));
+  }));
+}
+
+function showProject(id, visible) {
+  hidden = hidden.filter(h => h !== id);
+  if (!visible) hidden.push(id);
+  localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden));
+  render();
+}
+
 function renderColumn(column) {
-  const tasks = board.tasks.filter(t => t.columnId === column.id);
+  const tasks = board.tasks.filter(t => t.columnId === column.id && !hidden.includes(t.projectId));
   const lane = el('section', { className: 'lane', ariaLabel: column.name },
     el('h2', {}, el('button', { title: 'Modifier la catégorie', onclick: () => openColumn(column) },
       column.name, el('span', { className: 'count', textContent: tasks.length }))),
@@ -118,7 +145,9 @@ function renderColumn(column) {
 function renderCard(task) {
   const mine = task.assignee === me;
   const card = el('div', { className: mine ? 'card mine' : 'card', role: 'button', tabIndex: 0, draggable: true },
-    el('div', { className: 'title', textContent: task.title }),
+    el('div', { className: 'top' },
+      el('div', { className: 'title', textContent: task.title }),
+      projectPill(board.projects.find(p => p.id === task.projectId))),
     el('div', { className: 'description', textContent: task.description }),
     el('div', { className: 'assignee', textContent: mine ? `${task.assignee} (moi)` : task.assignee }));
   card.dataset.id = task.id;
@@ -181,17 +210,20 @@ function rejectBlank(input) {
 function openTask(task, columnId = task?.columnId) {
   const dialog = $('#taskDialog');
   const fields = dialog.querySelector('form').elements;
-  const current = task ?? { title: '', description: '', assignee: me, columnId };
+  const current = task ?? { title: '', description: '', assignee: me, columnId, projectId: (board.projects.find(p => !hidden.includes(p.id)) ?? board.projects[0]).id };
   // A former colleague stays selectable on the tasks they still own.
   const names = [...new Set([...people, current.assignee])];
   $('#taskHeading').textContent = task ? 'Modifier la tâche' : 'Nouvelle tâche';
   fields.assignee.replaceChildren(...names.map(name => new Option(name === me ? `${name} (moi)` : name, name)));
   fields.columnId.replaceChildren(...board.columns.map(c => new Option(c.name, c.id)));
-  for (const name of ['title', 'description', 'assignee', 'columnId']) fields[name].value = current[name];
+  fields.projectId.replaceChildren(...board.projects.map(p => new Option(p.name, p.id)));
+  for (const name of ['title', 'description', 'projectId', 'assignee', 'columnId']) fields[name].value = current[name];
 
   openDialog(dialog, values => {
     if (rejectBlank(fields.title)) return false;
     values.title = values.title.trim();
+    // Otherwise a task saved into a hidden project would seem to vanish.
+    if (values.projectId !== task?.projectId) showProject(values.projectId, true);
     if (!task) return void store.change(putTask({ id: crypto.randomUUID(), ...values }));
     // Send only what changed, so a colleague's edit of another field is kept.
     const changes = Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== task[key]));
@@ -218,12 +250,27 @@ function openColumn(column) {
   dialog.querySelector('.hint').hidden = deletable;
 }
 
+$('#projectForm').onsubmit = event => {
+  event.preventDefault();
+  const input = event.target.elements.name;
+  if (rejectBlank(input)) return;
+  const name = input.value.trim();
+  if (board.projects.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+    input.setCustomValidity('Ce projet existe déjà.');
+    input.reportValidity();
+    return;
+  }
+  store.change(addProject({ id: crypto.randomUUID(), name, color: randomColor(board.projects) }));
+  input.value = '';
+};
+
 // --- Session ---
 
 function showLogin(message = '') {
   $('#login').hidden = false;
   $('#board').hidden = true;
   $('#account').hidden = true;
+  $('#projectButton').hidden = true;
   $('#login .error').textContent = message;
 }
 
@@ -243,6 +290,7 @@ async function start() {
   localStorage.setItem(TOKEN_KEY, token);
   $('#me').textContent = me;
   $('#account').hidden = false;
+  $('#projectButton').hidden = false;
   $('#login').hidden = true;
   $('#board').hidden = false;
   rendered = '';

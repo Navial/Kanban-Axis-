@@ -1,10 +1,11 @@
 // Run with: node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStore, deleteColumn, moveTask, putColumn, putTask, replay } from './board.js';
+import { addProject, createStore, deleteColumn, moveTask, putColumn, putTask, randomColor, replay } from './board.js';
 
 const board = () => ({
   columns: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }],
+  projects: [{ id: 'p', name: 'P', color: '#1d5fa8' }, { id: 'q', name: 'Q', color: '#237a36' }],
   tasks: [{ id: '1', title: 'un', columnId: 'a' }, { id: '2', title: 'deux', columnId: 'b' }],
 });
 
@@ -39,6 +40,23 @@ test('keeps a column that still holds tasks', () => {
 
 test('a task sent to a deleted column falls back to the first one', () => {
   assert.equal(replay(board(), [moveTask('1', 'gone')]).tasks.at(-1).columnId, 'a');
+});
+
+test('a task without a known project goes to the first one, others keep theirs', () => {
+  const next = replay(board(), [putTask({ id: '1' }, { projectId: 'q' })]);
+  assert.deepEqual(next.tasks.map(t => t.projectId), ['q', 'p']);
+});
+
+test('adding a project twice (retry) keeps one', () => {
+  const add = addProject({ id: 'r', name: 'R', color: '#000000' });
+  assert.equal(replay(board(), [add, add]).projects.length, 3);
+});
+
+test('a new project gets an unused color while there is one', () => {
+  const projects = [];
+  for (let i = 0; i < 10; i++) projects.push({ color: randomColor(projects) });
+  assert.equal(new Set(projects.map(p => p.color)).size, 10);
+  assert.ok(randomColor(projects));
 });
 
 test('two people editing at once lose nothing', async () => {
