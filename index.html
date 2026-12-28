@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <!-- The access token lives in this page: only our own files and the GitHub API are allowed. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>Kanban Axis</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Kanban Axis</h1>
+    <p id="status" role="status"></p>
+    <button id="retry" hidden>Réessayer</button>
+    <div id="account" hidden>
+      <span id="me"></span>
+      <button id="logout">Déconnexion</button>
+    </div>
+  </header>
+
+  <main id="login" hidden>
+    <form id="loginForm">
+      <h2>Connexion</h2>
+      <p>Les tâches sont enregistrées dans un dépôt GitHub privé. Colle un jeton d'accès GitHub pour l'ouvrir. Il reste dans ce navigateur.</p>
+      <ul>
+        <li>Propriétaire du dépôt : <a id="ownerToken" target="_blank" rel="noopener">créer un jeton limité</a>, avec accès au seul dépôt <strong class="repo"></strong>.</li>
+        <li>Collègue invité : <a href="https://github.com/settings/tokens/new?scopes=repo,read:org&amp;description=Kanban%20Axis" target="_blank" rel="noopener">créer un jeton classique</a>, avec les droits « repo » et « read:org ».</li>
+      </ul>
+      <label>Jeton GitHub
+        <input name="token" type="password" required autocomplete="off" spellcheck="false">
+      </label>
+      <p class="error" role="alert"></p>
+      <button class="primary">Ouvrir le tableau</button>
+    </form>
+  </main>
+
+  <main id="board" hidden aria-label="Tableau"></main>
+
+  <dialog id="taskDialog" aria-labelledby="taskHeading">
+    <form>
+      <h2 id="taskHeading"></h2>
+      <label>Titre <input name="title" required maxlength="150" autocomplete="off"></label>
+      <label>Description <textarea name="description" rows="5"></textarea></label>
+      <label>Responsable <select name="assignee" required></select></label>
+      <label>Catégorie <select name="columnId" required></select></label>
+      <div class="actions">
+        <button type="button" class="delete">Supprimer</button>
+        <button type="button" class="cancel">Annuler</button>
+        <button class="primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="columnDialog" aria-labelledby="columnHeading">
+    <form>
+      <h2 id="columnHeading"></h2>
+      <label>Nom <input name="name" required maxlength="40" autocomplete="off"></label>
+      <label>Position <input name="position" type="number" min="1" required></label>
+      <p class="hint">Déplace les tâches de cette catégorie avant de la supprimer.</p>
+      <div class="actions">
+        <button type="button" class="delete">Supprimer</button>
+        <button type="button" class="cancel">Annuler</button>
+        <button class="primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
